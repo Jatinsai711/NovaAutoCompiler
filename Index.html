@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MC Plugin Auto-Compiler (1.21.11 – 26.3)</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #0d0d0f;
+      --border: #222226;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --text: #ffffff;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 1.5rem 1rem;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 640px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+    }
+    h1 { margin: 0 0 0.35rem; font-size: 1.45rem; }
+    h1 span { color: var(--accent); }
+    p.sub { color: var(--muted); margin: 0 0 1.4rem; font-size: 0.9rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.9rem;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 500px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.35rem; }
+    select, input[type="text"], input[type="password"] {
+      width: 100%;
+      background: #141418;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem;
+      font-size: 0.92rem;
+    }
+    .settings-box {
+      background: #121215;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem;
+      margin-bottom: 1.1rem;
+    }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 1.8rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s;
+    }
+    .dropzone:hover { border-color: var(--accent); }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1.2rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    button {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.85rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status-log {
+      margin-top: 1.25rem;
+      background: #050505;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem;
+      font-family: monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      color: #d1d5db;
+      display: none;
+    }
+    .download-box {
+      display: none;
+      margin-top: 1rem;
+      padding: 1rem;
+      background: #0f2417;
+      border: 1px solid #22c55e;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .download-box a {
+      color: #4ade80;
+      font-weight: 700;
+      text-decoration: none;
+      font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>MC Plugin <span>Auto-Compiler</span></h1>
+    <p class="sub">Compile <code>.zip</code> plugin sources into <code>.jar</code> files (1.21.11 – 26.3)</p>
+
+    <div class="settings-box">
+      <div class="grid" style="margin-bottom: 0.6rem;">
+        <div>
+          <label for="ghOwner">GitHub Username</label>
+          <input type="text" id="ghOwner" placeholder="e.g. Jatinsai711" />
+        </div>
+        <div>
+          <label for="ghRepo">Repository Name</label>
+          <input type="text" id="ghRepo" placeholder="e.g. plugin-compiler" />
+        </div>
+      </div>
+      <div>
+        <label for="ghToken">GitHub Personal Access Token (repo + workflow scope)</label>
+        <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" />
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label for="platform">Server Software</label>
+        <select id="platform">
+          <option value="paper">PaperMC</option>
+          <option value="spigot">Spigot</option>
+          <option value="bukkit">Bukkit / CraftBukkit</option>
+        </select>
+      </div>
+      <div>
+        <label for="mcVersion">Minecraft Version</label>
+        <select id="mcVersion">
+          <option value="26.3">26.3 (Latest - Java 25)</option>
+          <option value="26.2">26.2 (Java 25)</option>
+          <option value="26.1.2">26.1.2 (Java 25)</option>
+          <option value="26.1.1">26.1.1 (Java 25)</option>
+          <option value="26.1">26.1 (Java 25)</option>
+          <option value="1.21.11">1.21.11 (Java 21)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="dropzone" onclick="document.getElementById('zipInput').click()">
+      <strong id="fileLabel">Tap to select your plugin .zip file</strong>
+      <div style="font-size: 0.78rem; color: var(--muted); margin-top: 0.35rem;">
+        Supports raw <code>src/</code> + <code>plugin.yml</code> or Maven/Gradle projects
+      </div>
+      <input type="file" id="zipInput" accept=".zip" hidden />
+    </div>
+
+    <label class="checkbox-row">
+      <input type="checkbox" id="overridePom" checked />
+      Auto-generate/update <code>pom.xml</code> for selected platform & version
+    </label>
+
+    <button id="compileBtn">Upload & Compile .JAR</button>
+
+    <div class="download-box" id="downloadBox">
+      <a id="downloadLink" href="#" download>⬇ Download Compiled .JAR</a>
+    </div>
+
+    <div class="status-log" id="statusLog"></div>
+  </div>
+
+  <script>
+    const ownerInput = document.getElementById('ghOwner');
+    const repoInput = document.getElementById('ghRepo');
+    const tokenInput = document.getElementById('ghToken');
+    const zipInput = document.getElementById('zipInput');
+    const fileLabel = document.getElementById('fileLabel');
+    const compileBtn = document.getElementById('compileBtn');
+    const statusLog = document.getElementById('statusLog');
+    const downloadBox = document.getElementById('downloadBox');
+    const downloadLink = document.getElementById('downloadLink');
+
+    if (window.location.hostname.endsWith('.github.io')) {
+      ownerInput.value = window.location.hostname.split('.')[0];
+      const pathParts = window.location.pathname.split('/').filter(Boolean);
+      if (pathParts.length > 0) repoInput.value = pathParts[0];
+    }
+    if (localStorage.getItem('mc_gh_owner')) ownerInput.value = localStorage.getItem('mc_gh_owner');
+    if (localStorage.getItem('mc_gh_repo')) repoInput.value = localStorage.getItem('mc_gh_repo');
+    if (localStorage.getItem('mc_gh_token')) tokenInput.value = localStorage.getItem('mc_gh_token');
+
+    zipInput.addEventListener('change', () => {
+      if (zipInput.files[0]) fileLabel.textContent = `Selected: ${zipInput.files[0].name}`;
+    });
+
+    function log(msg) {
+      statusLog.style.display = 'block';
+      statusLog.textContent += msg + '\n';
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    compileBtn.addEventListener('click', async () => {
+      const owner = ownerInput.value.trim();
+      const repo = repoInput.value.trim();
+      const token = tokenInput.value.trim();
+      const file = zipInput.files[0];
+
+      if (!owner || !repo || !token) return alert('Please fill in GitHub Username, Repo Name, and Token.');
+      if (!file) return alert('Please select a .zip file.');
+
+      localStorage.setItem('mc_gh_owner', owner);
+      localStorage.setItem('mc_gh_repo', repo);
+      localStorage.setItem('mc_gh_token', token);
+
+      const platform = document.getElementById('platform').value;
+      const mcVersion = document.getElementById('mcVersion').value;
+      const overridePom = document.getElementById('overridePom').checked ? 'true' : 'false';
+      const jobId = `build-${Date.now()}`;
+
+      compileBtn.disabled = true;
+      compileBtn.textContent = 'Building on GitHub Actions...';
+      downloadBox.style.display = 'none';
+      statusLog.textContent = '';
+
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+
+      try {
+        log(`[1/4] Encoding ${file.name}...`);
+        const base64Zip = await fileToBase64(file);
+
+        log(`[2/4] Uploading ZIP to incoming/${jobId}.zip...`);
+        const uploadRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/incoming/${jobId}.zip`, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({
+            message: `Upload source for ${jobId}`,
+            content: base64Zip
+          })
+        });
+        if (!uploadRes.ok) throw new Error(`Upload failed: ${(await uploadRes.json()).message}`);
+
+        log(`[3/4] Triggering Maven/Gradle build (${platform} ${mcVersion})...`);
+        const dispatchRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/compile.yml/dispatches`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            ref: 'main',
+            inputs: { job_id: jobId, platform, mc_version: mcVersion, override_pom: overridePom }
+          })
+        });
+        if (!dispatchRes.ok) throw new Error(`Workflow dispatch failed: ${(await dispatchRes.json()).message}`);
+
+        log(`[4/4] Waiting for GitHub runner to compile .JAR (takes ~35-55 seconds)...`);
+        const jarApiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/compiled/${jobId}.jar`;
+
+        for (let attempt = 1; attempt <= 30; attempt++) {
+          await new Promise(r => setTimeout(r, 4000));
+          const checkRes = await fetch(jarApiUrl, { headers });
+          if (checkRes.ok) {
+            const jarData = await checkRes.json();
+            log(`Build complete! Ready to download.`);
+            downloadLink.href = jarData.download_url;
+            downloadLink.download = `${platform}-${mcVersion}-${file.name.replace(/\.zip$/i, '')}.jar`;
+            downloadLink.textContent = `⬇ Download ${downloadLink.download}`;
+            downloadBox.style.display = 'block';
+            return;
+          }
+          log(`...compiling (${attempt * 4}s)`);
+        }
+        throw new Error('Timed out waiting for JAR. Check the Actions tab in your GitHub repo for build errors.');
+      } catch (err) {
+        log(`ERROR: ${err.message}`);
+      } finally {
+        compileBtn.disabled = false;
+        compileBtn.textContent = 'Upload & Compile .JAR';
+      }
+    });
+  </script>
+</body>
+</html>
