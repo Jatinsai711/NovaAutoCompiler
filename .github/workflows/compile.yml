@@ -1,0 +1,79 @@
+name: NovaCompiler
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: 'Unique Build ID'
+        required: true
+      platform:
+        description: 'paper | spigot | bukkit'
+        required: true
+      mc_version:
+        description: '1.21.11 | 26.1 | 26.1.1 | 26.1.2 | 26.2 | 26.3'
+        required: true
+      override_pom:
+        description: 'true | false'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select JDK Version
+        id: jdk
+        run: |
+          if [[ "${{ inputs.mc_version }}" == "1.21.11" ]]; then
+            echo "java_ver=21" >> $GITHUB_OUTPUT
+          else
+            echo "java_ver=25" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup Java ${{ steps.jdk.outputs.java_ver }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ steps.jdk.outputs.java_ver }}
+          cache: 'maven'
+
+      - name: Extract ZIP & Configure Build
+        id: prep
+        run: |
+          mkdir -p workspace/${{ inputs.job_id }}
+          unzip -q incoming/${{ inputs.job_id }}.zip -d workspace/${{ inputs.job_id }}
+          node scripts/prepare-build.js "${{ inputs.job_id }}" "${{ inputs.platform }}" "${{ inputs.mc_version }}" "${{ steps.jdk.outputs.java_ver }}" "${{ inputs.override_pom }}"
+
+      - name: Compile with Maven or Gradle
+        working-directory: ${{ steps.prep.outputs.project_dir }}
+        run: |
+          if [ -f "build.gradle" ] || [ -f "build.gradle.kts" ]; then
+            chmod +x gradlew || true
+            gradle build --no-daemon || ./gradlew build --no-daemon
+          else
+            mvn clean package -DskipTests
+          fi
+
+      - name: Collect Compiled JAR
+        run: |
+          mkdir -p compiled
+          JAR_FILE=$(find "${{ steps.prep.outputs.project_dir }}" -path "*/target/*.jar" -o -path "*/build/libs/*.jar" | grep -v "original-" | grep -v "\-sources" | head -n 1)
+          if [ -z "$JAR_FILE" ]; then
+            echo "No compiled JAR found!"
+            exit 1
+          fi
+          cp "$JAR_FILE" "compiled/${{ inputs.job_id }}.jar"
+
+      - name: Publish JAR & Clean Incoming ZIP
+        run: |
+          git config user.name "AutoCompiler Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git rm -f "incoming/${{ inputs.job_id }}.zip" || true
+          git add "compiled/${{ inputs.job_id }}.jar"
+          git commit -m "Build ${{ inputs.job_id }} (${{ inputs.platform }} ${{ inputs.mc_version }})"
+          git push
